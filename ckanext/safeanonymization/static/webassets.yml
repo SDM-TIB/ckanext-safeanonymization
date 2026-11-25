@@ -1,0 +1,4 @@
+gate-css:
+  output: safeanonymization/%(version)s_safeanonymization.css
+  contents:
+    - css/safeanonymization.css

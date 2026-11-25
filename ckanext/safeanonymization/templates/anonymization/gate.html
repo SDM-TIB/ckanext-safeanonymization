@@ -1,0 +1,60 @@
+{#- Data-protection gate: must be answered before a file can be added to the resource. -#}
+{% set anon = h.anonymization_config() %}
+{% if not anon.enabled %}
+  <!-- anonymization gate [{{ hook }}]: DISABLED - ckanext.safeanonymization.service_url is not set in the CKAN ini -->
+{% elif not h.uploads_enabled() %}
+  <!-- anonymization gate [{{ hook }}]: NOT SHOWN - file uploads are disabled (check ckan.storage_path) -->
+{% else %}
+  <!-- anonymization gate [{{ hook }}]: rendered -->
+  {% set editing = data and data.get('id') %}
+
+  <fieldset class="anon-gate" data-anon-gate data-anon-version="0.6"
+            data-service-url="{{ anon.service_url }}"
+            data-title-overlay="{{ _('Data anonymization') }}"
+            data-msg-incomplete="{{ _('Please finish the data-protection step first (anonymize the file or confirm that no anonymization is needed).') }}"
+            data-msg-attach-failed="{{ _('The anonymized file could not be attached automatically. Please download it in the service and select it manually.') }}">
+    <legend>{{ _('Data protection') }}</legend>
+    <p class="help-block">{{ _('Does the file you want to add contain personal or otherwise sensitive data?') }}</p>
+
+    <div class="radio"><label>
+      <input type="radio" name="anon_choice" value="required">
+      {{ _('Yes – anonymize it first (tabular files: CSV, XLS, XLSX)') }}
+    </label></div>
+    <div class="radio"><label>
+      <input type="radio" name="anon_choice" value="not_required">
+      {{ _('No – no anonymization is necessary') }}
+    </label></div>
+    {% if editing %}
+    <div class="radio"><label>
+      <input type="radio" name="anon_choice" value="keep" checked>
+      {{ _('Keep the current file / link unchanged') }}
+    </label></div>
+    {% endif %}
+
+    <div class="checkbox" data-show-in="notreq-pending notreq" hidden><label>
+      <input type="checkbox" data-anon-confirm>
+      {{ _('I confirm that this file contains no personal or sensitive data.') }}
+    </label></div>
+
+    <div data-show-in="required-pending" hidden>
+      <button type="button" class="btn btn-primary" data-anon-open>{{ _('Open anonymization service') }}</button>
+      <p class="help-block">{{ _('The original file is processed by the anonymization service only and is not stored in CKAN. The anonymized file is attached to this resource automatically.') }}</p>
+    </div>
+
+    <div class="alert alert-success" data-show-in="required-done" hidden>
+      <strong>{{ _('Anonymized file attached:') }}</strong> <span data-anon-result></span>
+      <button type="button" class="btn btn-link" data-anon-reset>{{ _('Start over') }}</button>
+    </div>
+
+    <div class="alert alert-danger" data-anon-message hidden></div>
+
+    {#- Resource fields that are not rendered by the schema form are DROPPED by resource_update. In edit mode the
+        current values are therefore carried along here (state "keep") and replaced/cleared by the script. -#}
+    {% for f in anon.fields %}
+      {% set v = (data.get(f) if data else '') or '' %}
+      <input type="hidden" name="{{ f }}" value="{{ v }}" data-anon-field data-original="{{ v }}" disabled>
+    {% endfor %}
+  </fieldset>
+  {% asset 'safeanonymization/gate-css' %}
+  {% include 'anonymization/gate_script.html' %}
+{% endif %}

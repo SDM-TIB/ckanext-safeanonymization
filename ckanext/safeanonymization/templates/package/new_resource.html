@@ -1,0 +1,6 @@
+{% ckan_extends %}
+
+{% block form %}
+  {{ super() }}
+  {% snippet 'anonymization/gate.html', data={}, hook='new_resource/form' %}
+{% endblock %}

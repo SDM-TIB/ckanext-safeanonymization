@@ -1,0 +1,283 @@
+<script>
+/* ckanext-anonymization – data-protection gate for the CKAN resource form (plain ES5). */
+(function () {
+  'use strict';
+  if (window.__anonymizationGateLoaded) { return; }   // the snippet may be rendered by several hooks
+  window.__anonymizationGateLoaded = true;
+
+  // States: unset | required-pending | required-done | notreq-pending | notreq | keep
+  // The upload/link controls are only usable in state "notreq". In "required-done" the
+  // anonymized file is already attached and the controls stay locked, so the raw file
+  // cannot be swapped in afterwards (use "Start over" instead).
+
+  function ready(fn) {
+    if (document.readyState !== 'loading') { fn(); }
+    else { document.addEventListener('DOMContentLoaded', fn); }
+  }
+
+  function sanitizeFilename(name) {
+    return String(name || 'anonymized.csv').replace(/[\\\/]/g, '_').replace(/[^\w.\- ]+/g, '_');
+  }
+
+  function isArrayBuffer(x) {
+    return Object.prototype.toString.call(x) === '[object ArrayBuffer]';
+  }
+
+  function init(root, form, fileInput, targets) {
+    // targets: the elements that get locked (never an element that contains the gate itself)
+
+    var serviceUrl = root.getAttribute('data-service-url');
+    var serviceOrigin = new URL(serviceUrl, window.location.href).origin;
+    var fieldEls = root.querySelectorAll('[data-anon-field]');
+    var originals = {};
+    for (var f = 0; f < fieldEls.length; f++) { originals[fieldEls[f].name] = fieldEls[f].getAttribute('data-original') || ''; }
+    var reportValues = {};   // field values derived from the SAFE report after a successful anonymization
+    var confirmBox = root.querySelector('[data-anon-confirm]');
+    var openBtn = root.querySelector('[data-anon-open]');
+    var resetBtn = root.querySelector('[data-anon-reset]');
+    var resultEl = root.querySelector('[data-anon-result]');
+    var msgEl = root.querySelector('[data-anon-message]');
+    var state = 'unset';
+    var overlay = null;
+    var frame = null;
+
+    function setLocked(locked) {
+      for (var k = 0; k < targets.length; k++) {
+        if (locked) { targets[k].setAttribute('inert', ''); targets[k].classList.add('anon-locked'); }
+        else { targets[k].removeAttribute('inert'); targets[k].classList.remove('anon-locked'); }
+      }
+    }
+
+    function showMessage(text) {
+      msgEl.textContent = text || '';
+      msgEl.hidden = !text;
+    }
+
+    function render() {
+      var items = root.querySelectorAll('[data-show-in]');
+      for (var i = 0; i < items.length; i++) {
+        var allowed = items[i].getAttribute('data-show-in').split(' ');
+        items[i].hidden = allowed.indexOf(state) === -1;
+      }
+      setLocked(state !== 'notreq');
+      applyFields();
+    }
+
+    var MAX_REPORT = 20000;
+    function oneLine(x) { return String(x).replace(/\s+/g, ' ').trim(); }
+    function list(a) { return Array.isArray(a) ? a.map(oneLine).join(', ') : ''; }
+
+    // SAFE report -> resource field values. Everything is re-checked here: the report comes from another page.
+    function valuesFromReport(r) {
+      var v = { anonymization_status: 'anonymized' };
+      if (!r || typeof r !== 'object' || String(r.schema).indexOf('safe-anonymization-report/') !== 0) { return v; }
+      var json = JSON.stringify(r);
+      if (json.length <= MAX_REPORT) { v.anonymization_report = json; }
+      if (r.method) { v.anonymization_method = oneLine(r.method).slice(0, 200); }
+      if (r.created) { v.anonymization_date = oneLine(r.created).slice(0, 40); }
+      if (r.quality && typeof r.quality.overall_score === 'number') {
+        v.anonymization_quality_score = String(Math.round(r.quality.overall_score * 1000) / 1000);
+      }
+      var t = r.treatment || {};
+      var flagged = list(t.pii_flagged_columns);
+      if (flagged) { v.anonymization_pii_flagged_columns = flagged.slice(0, 2000); }
+      var copied = list(t.columns_copied_unchanged);
+      if (copied) { v.anonymization_columns_copied_unchanged = copied.slice(0, 2000); }
+      var sc = r.pii_scan;
+      if (sc && typeof sc.findings === 'number') {
+        var by = sc.pii_types_by_column || {};
+        var parts = Object.keys(by).map(function (c) { return oneLine(c) + ' (' + (Array.isArray(by[c]) ? by[c].map(oneLine).join('/') : '') + ')'; });
+        v.anonymization_pii_scan = (sc.findings + ' finding(s) in ' + (sc.columns_affected || 0) + ' column(s)' +
+                                    (parts.length ? ': ' + parts.join(', ') : '')).slice(0, 2000);
+      }
+      return v;
+    }
+
+    // Which resource fields are submitted in which state. Disabled inputs are not submitted, i.e. dropped.
+    function applyFields() {
+      var values = {};
+      if (state === 'required-done') { values = reportValues; }
+      else if (state === 'notreq') { values = { anonymization_status: 'not_required' }; }
+      else if (state === 'keep') { values = originals; }   // edit form: resubmit what is stored, else resource_update erases it
+      for (var i = 0; i < fieldEls.length; i++) {
+        var val = values[fieldEls[i].name];
+        val = (val === undefined || val === null) ? '' : String(val);
+        fieldEls[i].value = val;
+        fieldEls[i].disabled = (val === '');
+      }
+    }
+
+    function discardFile() {
+      reportValues = {};
+      setLocked(false);
+      var rm = form.querySelector('.image-upload .btn-remove-url') || form.querySelector('.btn-remove-url');   // CKAN image-upload module's reset button
+      if (rm) { rm.click(); }
+      try { fileInput.value = ''; } catch (e) { /* ignore */ }
+    }
+
+    function onChoice() {
+      var checked = root.querySelector('input[name="anon_choice"]:checked');
+      if (!checked) { state = 'unset'; render(); return; }
+      showMessage('');
+      if (checked.value === 'required') {
+        if (state !== 'required-done') { state = 'required-pending'; }
+      } else {
+        if (state === 'required-done') { discardFile(); }
+        if (checked.value === 'not_required') { state = confirmBox.checked ? 'notreq' : 'notreq-pending'; }
+        else { state = 'keep'; }
+      }
+      render();
+    }
+
+    /* ---------- overlay with the anonymization service ---------- */
+    function onKey(ev) { if (ev.key === 'Escape') { closeOverlay(); } }
+
+    function openOverlay() {
+      if (overlay) { return; }
+      var title = root.getAttribute('data-title-overlay');
+      overlay = document.createElement('div');
+      overlay.className = 'anon-overlay';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-label', title);
+
+      var dialog = document.createElement('div');
+      dialog.className = 'anon-dialog';
+      var head = document.createElement('div');
+      head.className = 'anon-dialog-head';
+      var h = document.createElement('strong');
+      h.textContent = title;
+      var close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'anon-close';
+      close.setAttribute('aria-label', 'Close');
+      close.textContent = '\u00d7';
+      close.addEventListener('click', closeOverlay);
+      head.appendChild(h);
+      head.appendChild(close);
+
+      frame = document.createElement('iframe');
+      frame.className = 'anon-frame';
+      frame.title = title;
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-downloads allow-forms');
+      var sep = serviceUrl.indexOf('?') === -1 ? '?' : '&';
+      frame.src = serviceUrl + sep + 'embed=1&parent_origin=' + encodeURIComponent(window.location.origin);
+
+      dialog.appendChild(head);
+      dialog.appendChild(frame);
+      overlay.appendChild(dialog);
+      document.body.appendChild(overlay);
+      document.body.classList.add('anon-noscroll');
+      document.addEventListener('keydown', onKey);
+      close.focus();
+    }
+
+    function closeOverlay() {
+      if (!overlay) { return; }
+      document.removeEventListener('keydown', onKey);
+      document.body.removeChild(overlay);   // dropping the iframe also drops the raw data held in it
+      document.body.classList.remove('anon-noscroll');
+      overlay = null;
+      frame = null;
+      openBtn.focus();
+    }
+
+    function attachFile(msg) {
+      var name = sanitizeFilename(msg.filename);
+      try {
+        var file = new File([msg.buffer], name, { type: msg.mimeType || 'text/csv' });
+        var dt = new DataTransfer();
+        dt.items.add(file);
+        setLocked(false);
+        fileInput.files = dt.files;
+        fileInput.dispatchEvent(new Event('change', { bubbles: true }));   // lets CKAN's upload module react
+        resultEl.textContent = name + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)';
+        reportValues = valuesFromReport(msg.report);
+        state = 'required-done';
+        showMessage('');
+      } catch (e) {
+        showMessage(root.getAttribute('data-msg-attach-failed'));
+      }
+      closeOverlay();
+      render();
+    }
+
+    window.addEventListener('message', function (ev) {
+      if (!overlay || !frame || ev.source !== frame.contentWindow || ev.origin !== serviceOrigin) { return; }
+      var msg = ev.data;
+      if (!msg || typeof msg !== 'object') { return; }
+      if (msg.type === 'safe:anonymized' && isArrayBuffer(msg.buffer) && msg.buffer.byteLength > 0) {
+        attachFile(msg);
+      } else if (msg.type === 'safe:close') {
+        closeOverlay();
+      }
+    });
+
+    /* ---------- wiring ---------- */
+    var radios = root.querySelectorAll('input[name="anon_choice"]');
+    for (var i = 0; i < radios.length; i++) { radios[i].addEventListener('change', onChoice); }
+    confirmBox.addEventListener('change', onChoice);
+    openBtn.addEventListener('click', openOverlay);
+    resetBtn.addEventListener('click', function () {
+      discardFile();
+      state = 'required-pending';
+      render();
+    });
+
+    form.addEventListener('submit', function (ev) {
+      var s = ev.submitter;
+      if (s && s.value === 'go-dataset') { return; }   // "Previous" in the dataset-creation wizard
+      if (state === 'required-pending' || state === 'notreq-pending') {
+        ev.preventDefault();
+        showMessage(root.getAttribute('data-msg-incomplete'));
+        if (root.scrollIntoView) { root.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      }
+    });
+
+    if (root.querySelector('input[name="anon_choice"]:checked')) { onChoice(); } else { render(); }
+  }
+
+  ready(function () {
+    var roots = document.querySelectorAll('[data-anon-gate]');
+    if (!roots.length) {
+      console.info('[anonymization] no gate in the page - see the "anonymization gate" HTML comments in the page source');
+      return;
+    }
+    // several template hooks may have rendered the gate: keep the first, drop the rest
+    for (var i = 1; i < roots.length; i++) { roots[i].parentNode.removeChild(roots[i]); }
+    var root = roots[0];
+
+    var fileInput = document.querySelector('form input[type="file"][name="upload"]');
+    if (!fileInput) {
+      console.warn('[anonymization] gate rendered but no <input type="file" name="upload"> found - are uploads enabled?');
+      root.hidden = true;
+      return;
+    }
+    var form = fileInput.form || fileInput.closest('form');
+
+    // What gets locked: CKAN's upload widget. NOTE: .image-upload wraps BOTH the URL and the file form-group,
+    // so the gate must be placed *before* the widget, never before the file's form-group (that is inside it).
+    var widget = fileInput.closest('.image-upload');
+    var targets = [];
+    if (widget) {
+      targets.push(widget);
+    } else {   // custom markup: lock the form-groups of the file field and of the URL field
+      var fileGroup = fileInput.closest('.form-group, .control-group') || fileInput.parentNode;
+      if (fileGroup === form) { fileGroup = fileInput; }
+      targets.push(fileGroup);
+      var urlInput = form.querySelector('input[name="url"]');
+      var urlGroup = urlInput && (urlInput.closest('.form-group, .control-group') || urlInput.parentNode);
+      if (urlGroup && urlGroup !== form && urlGroup !== fileGroup && !urlGroup.contains(fileGroup) && !fileGroup.contains(urlGroup)) {
+        targets.push(urlGroup);
+      }
+    }
+    targets.sort(function (a, b) { return (a.compareDocumentPosition(b) & 4) ? -1 : 1; });   // document order
+    var anchor = targets[0];
+    if (anchor.previousElementSibling !== root) { anchor.parentNode.insertBefore(root, anchor); }
+    for (var j = 0; j < targets.length; j++) {
+      if (targets[j].contains(root)) { console.warn('[anonymization] cannot lock a container that holds the gate'); return; }
+    }
+    init(root, form, fileInput, targets);
+  });
+})();
+</script>

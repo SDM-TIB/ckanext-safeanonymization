@@ -1,0 +1,6 @@
+{% ckan_extends %}
+
+{% block errors %}
+  {{ super() }}
+  {% snippet 'anonymization/gate.html', data=data, hook='resource_form/errors' %}
+{% endblock %}

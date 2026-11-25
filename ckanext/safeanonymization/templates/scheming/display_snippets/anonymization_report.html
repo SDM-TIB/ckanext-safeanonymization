@@ -1,0 +1,106 @@
+{#-
+  NOTE: CKAN's Jinja uses NEW-STYLE gettext: _('...') already applies '% variables'. Placeholders therefore need
+  keyword arguments - _('%(n)s rows', n=5) - and `_('...') % {...}` raises KeyError.
+
+  Display snippet for field  anonymization_report  (SAFE report, JSON string; schema safe-anonymization-report/1).
+  Renders a readable summary instead of the raw JSON: method/date/size, quality, PII scan, and a table that
+  says for every column what happened to it. The raw JSON stays available (collapsed + download).
+  Uses Bootstrap 3 classes only (shipped with CKAN 2.9). All values are plain strings/numbers (see plugin.py).
+-#}
+{%- set v = h.anonymization_report_view(data) -%}
+{%- if v -%}
+{%- set q = v.quality -%}
+{%- set hints = {
+      'Column Shapes': _("How closely the value distribution of each column matches the original."),
+      'Column Pair Trends': _("How well the relationships between pairs of columns are preserved.")
+    } -%}
+<div class="anon-report" role="group" aria-label="{{ _('Anonymization report') }}">
+
+  <p style="margin: 0 0 8px;">
+    <strong>{{ v.method or _('Anonymization') }}</strong><br>
+    {%- if v.created %}{{ v.created }}{% endif %}
+    {%- if v.created and v.rows is not none %} &middot; {% endif %}
+    {%- if v.rows is not none %}{{ v.rows }} {{ _('rows') }} &times; {{ v.n_columns }} {{ _('columns') }}{% endif %}
+  </p>
+
+  {%- if v.counts.copied %}
+  <p class="text-muted" style="margin: 0 0 8px;">
+    {{ _('%(copied)s of %(total)s columns were copied unchanged from the original data.', copied=v.counts.copied, total=v.n_columns) }}
+  </p>
+  {%- endif %}
+
+  {%- if q.overall is not none %}
+  <p style="margin: 0 0 4px;">
+    <strong>{{ _('Overall quality score') }}</strong><br>
+    <meter min="0" max="1" low="0.5" high="0.8" optimum="1" value="{{ q.overall }}"
+           aria-label="{{ _('Overall quality score') }}">{{ q.percent }} %</meter>
+    {{ q.overall }} ({{ q.percent }}&nbsp;%)
+  </p>
+  {%- endif %}
+  {%- if q.properties %}
+  <ul class="list-unstyled" role="list" style="margin: 0 0 8px;">
+    {%- for p in q.properties %}
+    <li>{{ p.name }}: {{ p.score }} ({{ p.percent }}&nbsp;%)
+      {%- if hints.get(p.name) %}<br><small class="text-muted">{{ hints[p.name] }}</small>{% endif %}</li>
+    {%- endfor %}
+  </ul>
+  {%- endif %}
+
+  {%- if v.pii_scan %}
+  <p style="margin: 0 0 8px;">
+    <strong>{{ _('PII scan') }}</strong><br>
+    {{ _('%(f)s finding(s) in %(c)s column(s), %(h)s with high confidence.', f=v.pii_scan.findings, c=v.pii_scan.columns_affected, h=v.pii_scan.high_confidence) }}
+  </p>
+  {%- endif %}
+
+  {%- if v.columns %}
+  <table class="table table-condensed table-bordered" style="margin: 0 0 8px; background: #fff;">
+    <caption>{{ _('What happened to each column') }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ _('Column') }}</th>
+        <th scope="col">{{ _('Treatment') }}</th>
+        <th scope="col">{{ _('PII') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {%- for c in v.columns %}
+      <tr>
+        <th scope="row" style="font-weight: normal;">{{ c.name }}</th>
+        <td>{% if c.copied %}{{ _('Copied unchanged') }}{% else %}{{ _('Synthesized') }}{% endif %}</td>
+        <td>
+          {%- if c.flagged -%}
+            {{ _('Flagged as PII') }}{% if c.pii_types %} ({{ c.pii_types | join(', ') }}){% endif %}
+          {%- elif c.pii_types -%}
+            <span class="label label-warning" style="display: inline-block; margin-bottom: 3px;">{{ _('Detected, not flagged') }}</span><br>{{ c.pii_types | join(', ') }}
+          {%- else -%}
+            <span aria-hidden="true">&ndash;</span><span class="sr-only">{{ _('None') }}</span>
+          {%- endif -%}
+        </td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+  {%- endif %}
+
+  {%- if v.tool.sdv_version or v.tool.safe_version %}
+  <p class="text-muted" style="margin: 0 0 8px;"><small>
+    {{ v.tool.name or 'SAFE' }}{% if v.tool.safe_version %} {{ v.tool.safe_version }}{% endif %}
+    {%- if v.tool.sdv_version %}, SDV {{ v.tool.sdv_version }}{% endif %}
+  </small></p>
+  {%- endif %}
+
+  <details>
+    <summary>{{ _('Machine-readable report (JSON)') }}</summary>
+    <p style="margin: 8px 0;">
+      <a class="btn btn-default btn-sm" download="anonymization-report.json"
+         href="data:application/json;charset=utf-8,{{ v.json | urlencode }}">{{ _('Download JSON') }}</a>
+    </p>
+    <pre style="max-height: 20em; overflow: auto; white-space: pre-wrap;"><code>{{ v.json }}</code></pre>
+  </details>
+</div>
+{%- elif data[field.field_name] -%}
+{#- not a valid SAFE report: show what is stored instead of hiding it -#}
+<pre style="white-space: pre-wrap;">{{ data[field.field_name] }}</pre>
+{%- endif -%}
+

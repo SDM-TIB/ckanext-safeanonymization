@@ -1,0 +1,7 @@
+{% ckan_extends %}
+
+{% block primary_content_inner %}
+  {{ super() }}
+  {% set _anon_data = data if data is defined else {} %}
+  {% snippet 'anonymization/gate.html', data=_anon_data, hook='resource_edit/primary_content_inner' %}
+{% endblock %}

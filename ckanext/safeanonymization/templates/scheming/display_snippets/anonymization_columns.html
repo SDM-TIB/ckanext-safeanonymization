@@ -1,0 +1,16 @@
+{#-
+  Display snippet for the two column-list fields
+    anonymization_pii_flagged_columns   and   anonymization_columns_copied_unchanged
+  One column name per row, no list markers. The names come from the JSON report (exact names, may contain
+  commas); the flat field is only the fallback. role="list" keeps the list semantics for screen readers
+  that drop them when list-style is none.
+-#}
+{%- set names = h.anonymization_columns(data, field.field_name) -%}
+
+{%- if names -%}
+<ul class="list-unstyled" role="list" style="margin: 0;">
+  {%- for name in names %}
+  <li>{{ name }}</li>
+  {%- endfor %}
+</ul>
+{%- endif -%}
