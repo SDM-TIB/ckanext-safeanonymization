@@ -116,3 +116,8 @@ If you are interested in what has changed, check out the [changelog](CHANGELOG.m
 ## License
 
 `ckanext-safeanonymization` is licensed under AGPL-3.0, see the [license file](LICENSE).
+
+## Development
+
+The translations can be managed with the `Makefile`.
+However, CKAN and its dependencies must be installed in the same environment for the commands to work.

@@ -1,0 +1,184 @@
+# Translations template for ckanext-safeanonymization.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the
+# ckanext-safeanonymization project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: ckanext-safeanonymization 0.1.0\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-11-27 10:59+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.7.0\n"
+
+#: ckanext/safeanonymization/helpers.py:52
+msgid ""
+"Files flagged as \"anonymization required\" cannot be uploaded via the API. "
+"Anonymize the file first (SAFE service) and upload the anonymized file."
+msgstr ""
+
+#: ckanext/safeanonymization/helpers.py:65
+msgid "The anonymization report is too large"
+msgstr ""
+
+#: ckanext/safeanonymization/helpers.py:69
+msgid "The anonymization report is not valid JSON"
+msgstr ""
+
+#: ckanext/safeanonymization/helpers.py:71
+msgid "Unknown anonymization report format"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/anonymization/gate.html:13
+msgid "Data anonymization"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/anonymization/gate.html:14
+msgid ""
+"Please finish the data-protection step first (anonymize the file or confirm "
+"that no anonymization is needed)."
+msgstr ""
+
+#: ckanext/safeanonymization/templates/anonymization/gate.html:15
+msgid ""
+"The anonymized file could not be attached automatically. Please download it "
+"in the service and select it manually."
+msgstr ""
+
+#: ckanext/safeanonymization/templates/anonymization/gate.html:16
+msgid "Data protection"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/anonymization/gate.html:17
+msgid "Does the file you want to add contain personal or otherwise sensitive data?"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/anonymization/gate.html:21
+msgid "Yes – anonymize it first (tabular files: CSV, XLS, XLSX)"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/anonymization/gate.html:25
+msgid "No – no anonymization is necessary"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/anonymization/gate.html:30
+msgid "Keep the current file / link unchanged"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/anonymization/gate.html:36
+msgid "I confirm that this file contains no personal or sensitive data."
+msgstr ""
+
+#: ckanext/safeanonymization/templates/anonymization/gate.html:40
+msgid "Open anonymization service"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/anonymization/gate.html:41
+msgid ""
+"The original file is processed by the anonymization service only and is not "
+"stored in CKAN. The anonymized file is attached to this resource "
+"automatically."
+msgstr ""
+
+#: ckanext/safeanonymization/templates/anonymization/gate.html:45
+msgid "Anonymized file attached:"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/anonymization/gate.html:46
+msgid "Start over"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:14
+msgid "How closely the value distribution of each column matches the original."
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:15
+msgid "How well the relationships between pairs of columns are preserved."
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:17
+msgid "Anonymization report"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:20
+msgid "Anonymization"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:23
+msgid "rows"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:23
+msgid "columns"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:28
+#, python-format
+msgid "%(copied)s of %(total)s columns were copied unchanged from the original data."
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:34
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:36
+msgid "Overall quality score"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:51
+msgid "PII scan"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:52
+#, python-format
+msgid "%(f)s finding(s) in %(c)s column(s), %(h)s with high confidence."
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:58
+msgid "What happened to each column"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:61
+msgid "Column"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:62
+msgid "Treatment"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:63
+msgid "PII"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:70
+msgid "Copied unchanged"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:70
+msgid "Synthesized"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:73
+msgid "Flagged as PII"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:75
+msgid "Detected, not flagged"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:77
+msgid "None"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:94
+msgid "Machine-readable report (JSON)"
+msgstr ""
+
+#: ckanext/safeanonymization/templates/scheming/display_snippets/anonymization_report.html:97
+msgid "Download JSON"
+msgstr ""
+

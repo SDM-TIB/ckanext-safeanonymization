@@ -3,13 +3,15 @@ from logging import getLogger
 import ckan.plugins as p
 import ckan.plugins.toolkit as toolkit
 import ckanext.safeanonymization.helpers as helpers
+from ckan.lib.plugins import DefaultTranslation
 
 log = getLogger(__name__)
 
 
-class AnonymizationPlugin(p.SingletonPlugin):
+class AnonymizationPlugin(p.SingletonPlugin, DefaultTranslation):
     p.implements(p.IConfigurer)
     p.implements(p.ITemplateHelpers)
+    p.implements(p.ITranslation)
     p.implements(p.IValidators)
 
     # IConfigurer

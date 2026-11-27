@@ -1,4 +1,4 @@
 include README.md
 include LICENSE
 include requirements.txt
-recursive-include ckanext/safeanonymization *.html *.jinja2 *.js *.css *.yml
+recursive-include ckanext/safeanonymization *.html *.jinja2 *.js *.css *.mo *.yml
